@@ -1,4 +1,4 @@
-import { RANGES, ChemParameter, ReadingStatus } from "./ranges";
+import { RANGES, type ChemParameter, type ReadingStatus } from "./ranges";
 
 export interface ClassifyResult {
   status: ReadingStatus;

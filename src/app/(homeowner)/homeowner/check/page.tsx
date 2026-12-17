@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Waves, ArrowLeft, Zap, Lock, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { calcDoses, parseChemInputs, type DoseKind } from "@/lib/chemistry/dosing";
 
 interface Dosage {
   chemical: string;
@@ -20,29 +21,21 @@ const FIELDS = [
   { key: "volumeGallons",   label: "Pool Size",     unit: "gal",  placeholder: "15000", target: "",       min: 0,   max: 999999 },
 ];
 
-function calcDosages(vals: Record<string, string>): Dosage[] {
-  const cl  = parseFloat(vals.freeChlorine)    || 0;
-  const ph  = parseFloat(vals.ph)              || 7.4;
-  const ta  = parseFloat(vals.totalAlkalinity) || 100;
-  const vol = parseFloat(vals.volumeGallons)   || 15000;
-  const f   = vol / 10000;
-  const out: Dosage[] = [];
+const HOMEOWNER_DOSE_TEXT: Record<DoseKind, { chemical: string; reason: (v: number) => string }> = {
+  chlorine: { chemical: "Liquid Chlorine",    reason: v => `Cl ${v} ppm — target is 2–4 ppm` },
+  acid:     { chemical: "Muriatic Acid",      reason: v => `pH ${v} — target is 7.2–7.6` },
+  soda_ash: { chemical: "Soda Ash (pH Up)",   reason: v => `pH ${v} — target is 7.2–7.6` },
+  bicarb:   { chemical: "Sodium Bicarbonate", reason: v => `Alkalinity ${v} ppm — target 80–120` },
+};
 
-  if (cl < 1.0) {
-    const oz = Math.round((2.0 - cl) * 8 * f * 10) / 10;
-    out.push({ chemical: "Liquid Chlorine", amount: String(oz), unit: "fl oz", reason: `Cl ${cl} ppm — target is 2–4 ppm`, urgency: cl < 0.5 ? "critical" : "high" });
-  }
-  if (ph > 7.6) {
-    const oz = Math.round((ph - 7.4) * 20 * f * 10) / 10;
-    out.push({ chemical: "Muriatic Acid", amount: String(oz), unit: "fl oz", reason: `pH ${ph} — target is 7.2–7.6`, urgency: ph > 8.0 ? "high" : "normal" });
-  } else if (ph < 7.2) {
-    const oz = Math.round((7.4 - ph) * 15 * f * 10) / 10;
-    out.push({ chemical: "Soda Ash (pH Up)", amount: String(oz), unit: "oz", reason: `pH ${ph} — target is 7.2–7.6`, urgency: "normal" });
-  }
-  if (ta < 80) {
-    const lb = Math.round((90 - ta) * vol * 0.0000017 * 10) / 10;
-    out.push({ chemical: "Sodium Bicarbonate", amount: String(lb), unit: "lbs", reason: `Alkalinity ${ta} ppm — target 80–120`, urgency: "normal" });
-  }
+function calcDosages(vals: Record<string, string>): Dosage[] {
+  const out: Dosage[] = calcDoses(parseChemInputs(vals)).map(d => ({
+    chemical: HOMEOWNER_DOSE_TEXT[d.kind].chemical,
+    amount:   String(d.amount),
+    unit:     d.unit,
+    reason:   HOMEOWNER_DOSE_TEXT[d.kind].reason(d.reading),
+    urgency:  d.urgency,
+  }));
   if (out.length === 0) {
     out.push({ chemical: "Your pool is balanced ✓", amount: "—", unit: "", reason: "No treatment needed. Keep it up!", urgency: "normal" });
   }
