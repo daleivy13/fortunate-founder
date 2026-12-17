@@ -8,7 +8,6 @@ interface Check {
   label:       string;
   required:    boolean;
   configured:  boolean;
-  preview:     string | null;
 }
 
 interface SetupData {
@@ -36,13 +35,18 @@ const ENV_SETUP_LINKS: Record<string, string> = {
 export default function SetupPage() {
   const [data,    setData]    = useState<SetupData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [denied,  setDenied]  = useState(false);
 
   const load = () => {
     setLoading(true);
     fetch("/api/setup")
-      .then(r => r.json())
-      .then(d => { setData(d); setLoading(false); })
-      .catch(() => setLoading(false));
+      .then(async r => {
+        if (r.status === 401 || r.status === 403) { setDenied(true); setData(null); return; }
+        setDenied(false);
+        setData(await r.json());
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => { load(); }, []);
@@ -59,6 +63,13 @@ export default function SetupPage() {
           Refresh
         </button>
       </div>
+
+      {denied && (
+        <div className="rounded-2xl p-5 border-2 border-slate-200 bg-slate-50">
+          <p className="font-bold text-slate-800">Admins only</p>
+          <p className="text-sm text-slate-500 mt-1">This page is limited to app admins.</p>
+        </div>
+      )}
 
       {data && (
         <div className={`rounded-2xl p-5 border-2 flex items-center gap-4 ${
@@ -102,7 +113,7 @@ export default function SetupPage() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-slate-900">{check.label}</p>
                 <p className="text-xs text-slate-400 font-mono truncate">
-                  {check.configured ? check.preview : check.key}
+                  {check.configured ? "Configured" : check.key}
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">

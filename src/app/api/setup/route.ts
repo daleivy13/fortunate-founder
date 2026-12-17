@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +21,15 @@ const checks = [
   { key: "NEXT_PUBLIC_APP_URL",               label: "App URL (production domain)",  required: false },
 ];
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const { error } = await requireAdmin(req);
+  if (error) return error;
+
   const results = checks.map(({ key, label, required }) => {
     const val = process.env[key];
     const configured = Boolean(val && val.trim() && !val.startsWith("price_x") && val !== "sk_test_" && val !== "pk_test_" && val !== "re_" && val !== "whsec_" && val !== "ba_");
-    return { key, label, required, configured, preview: configured ? `${val!.slice(0, 8)}…` : null };
+    // Never return any part of a secret value, even to admins.
+    return { key, label, required, configured };
   });
 
   const allRequired = results.filter(r => r.required).every(r => r.configured);
