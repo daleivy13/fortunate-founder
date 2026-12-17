@@ -14,6 +14,10 @@ npm run db:studio    # Open Drizzle Studio (visual DB browser)
 
 There are no tests. No test runner is configured.
 
+`npm run build` needs `DATABASE_URL` and the `NEXT_PUBLIC_FIREBASE_*` vars set (the DB client throws at import, and Firebase init fails during prerender). Placeholder values are enough for a local build check.
+
+`next build` also runs ESLint (config in `.eslintrc.json`) and type-checks; lint errors fail the build.
+
 ## Architecture
 
 ### Route Groups
@@ -99,6 +103,6 @@ Dark mode uses CSS variables via `ThemeContext` (`src/contexts/ThemeContext.tsx`
 ### Missing / Not Yet Wired
 
 - `src/backend/db/homeowner-schema.ts` and `tasks-schema.ts` tables must be created manually in Neon — `db:push` only pushes `schema.ts`
-- `@upstash/redis` is used dynamically (lazy import) — not in `package.json`; install separately if missing
-- Mobile app (`poolpal-mobile/`) is a separate Expo project not present in this repo
+- `@upstash/redis` is used dynamically (lazy import); it is listed in `package.json`
+- Mobile app lives in `mobile/` — a separate Expo SDK 54 / Expo Router project with its own `mobile/CLAUDE.md`. It is excluded from the root `tsconfig.json` so the Next build does not type-check it. `mobile/package.json` is missing from the repo (only `mobile/package-lock.json` is committed), so the mobile app can't be installed until it is restored
 - Enterprise SSO and Apple Watch are spec-only (`WATCH_AND_SSO_SPEC.md`)

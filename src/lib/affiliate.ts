@@ -14,7 +14,7 @@ export interface AffiliateProduct {
   description:       string;
   priceRange:        string;
   amazonUrl:         string;
-  lesliesUrl?:       string;
+  lesliesUrl?:       string | null;
   imageEmoji:        string;
   category:          ChemicalCategory;
   amazonPriceCents:  number;

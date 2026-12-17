@@ -23,7 +23,6 @@ export interface PhotoLocationCheck {
 // Falls back to no-metadata if package is unavailable.
 export async function extractPhotoMeta(base64: string): Promise<PhotoMeta> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const exifr = require("exifr");
     const buffer = Buffer.from(base64, "base64");
     const exif = await exifr.parse(buffer, { gps: true, pick: ["DateTimeOriginal", "latitude", "longitude"] });

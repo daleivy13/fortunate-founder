@@ -48,7 +48,6 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     pool: pool ? { address: pool.address } : undefined,
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const el = React.createElement(InvoicePDF as any, props) as any;
   const pdfBuffer = await renderToBuffer(el);
   const invoiceNum = `INV-${String(invoice.id).padStart(4, "0")}`;
