@@ -10,7 +10,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { companyName, phone, address, ownerId, email, plan, accountType } = body;
+    const { companyName, phone, address, email, plan, accountType } = body;
+    // The owner is always the signed-in user, never an id from the request body.
+    if (body.ownerId && body.ownerId !== auth.uid) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const ownerId = auth.uid;
 
     // Create company
     const [company] = await db
@@ -57,6 +62,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const ownerId = searchParams.get("ownerId");
     if (!ownerId) return NextResponse.json({ error: "ownerId required" }, { status: 400 });
+    if (ownerId !== auth.uid) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const [company] = await db
       .select()

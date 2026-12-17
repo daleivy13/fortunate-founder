@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/backend/db";
 import { sql } from "drizzle-orm";
 import { requireAuth } from "@/lib/auth";
+import { employeeCompanyIfAllowed, notFound } from "@/lib/access";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const { auth, error } = await requireAuth(req);
@@ -9,6 +10,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
   const id = parseInt(params.id);
   if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+  if (!(await employeeCompanyIfAllowed(auth.uid, id))) return notFound();
 
   const empRows = await db.execute(sql`SELECT * FROM employees WHERE id = ${id} LIMIT 1`);
   const employee = empRows.rows[0];
@@ -31,6 +33,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (error) return error;
 
   const id = parseInt(params.id);
+  if (!id) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
+  if (!(await employeeCompanyIfAllowed(auth.uid, id))) return notFound();
+
   const body = await req.json();
   const { experienceLevel, notes } = body;
 
