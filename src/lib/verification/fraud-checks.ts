@@ -22,11 +22,12 @@ export async function checkDuplicateVisit(
 ): Promise<FraudFlag | null> {
   try {
     const res = await db.execute(sql`
-      SELECT pool_id, completed_at
+      SELECT pool_id, serviced_at
       FROM service_reports
       WHERE tech_id = ${techId}
         AND pool_id != ${poolId}
-        AND ABS(EXTRACT(EPOCH FROM (completed_at - ${visitedAt.toISOString()}::timestamptz)) / 60) < ${minGapMinutes}
+        AND serviced_at IS NOT NULL
+        AND ABS(EXTRACT(EPOCH FROM (serviced_at - ${visitedAt.toISOString()}::timestamp)) / 60) < ${minGapMinutes}
       LIMIT 1
     `);
     if (res.rows.length > 0) {
@@ -36,7 +37,10 @@ export async function checkDuplicateVisit(
         description: `Tech submitted another service report within ${minGapMinutes} min at a different pool (pool #${(res.rows[0] as any).pool_id}).`,
       };
     }
-  } catch { /* non-fatal */ }
+  } catch (err) {
+    // Non-fatal: never block a submission because this check failed, but make the failure visible.
+    console.warn("[fraud-checks] duplicate visit check failed:", err);
+  }
   return null;
 }
 
