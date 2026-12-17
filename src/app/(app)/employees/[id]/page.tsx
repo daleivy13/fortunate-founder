@@ -16,6 +16,36 @@ const AVATAR_COLORS = [
   "from-amber-500 to-orange-500",
 ];
 
+interface AnomalyResult {
+  detected: boolean;
+  severity: "low" | "medium" | "high";
+  description: string;
+}
+
+const SEVERITY_STYLES: Record<AnomalyResult["severity"], string> = {
+  high:   "bg-red-50 border-red-200 text-red-700",
+  medium: "bg-amber-50 border-amber-200 text-amber-700",
+  low:    "bg-slate-50 border-slate-200 text-slate-600",
+};
+
+function AnomalyRow({ title, result }: { title: string; result: AnomalyResult }) {
+  const style = result.detected ? SEVERITY_STYLES[result.severity] : "bg-emerald-50 border-emerald-200 text-emerald-700";
+  return (
+    <div className={`flex items-start gap-3 border rounded-xl p-3 ${style}`}>
+      {result.detected
+        ? <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+        : <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />}
+      <div className="text-sm">
+        <p className="font-semibold">
+          {title}
+          {result.detected && <span className="ml-2 text-xs uppercase tracking-wide">{result.severity}</span>}
+        </p>
+        <p>{result.description}</p>
+      </div>
+    </div>
+  );
+}
+
 function initials(name: string) {
   return name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
 }
@@ -43,6 +73,17 @@ export default function EmployeeDetailPage() {
       return res.json() as Promise<{ employee: any; events: any[] }>;
     },
     enabled: !!id,
+  });
+
+  const { data: anomalies, isLoading: anomaliesLoading, isError: anomaliesError } = useQuery({
+    queryKey: ["employee-anomalies", id],
+    queryFn: async () => {
+      const res = await fetch(`/api/employees/${id}/anomalies`);
+      if (!res.ok) throw new Error("Anomaly check failed");
+      return res.json() as Promise<{ chemistry: AnomalyResult; serviceTime: AnomalyResult; flagged: boolean }>;
+    },
+    enabled: !!id,
+    staleTime: 5 * 60 * 1000,
   });
 
   const promote = useMutation({
@@ -133,6 +174,28 @@ export default function EmployeeDetailPage() {
             <p className="stat-value">{s.value}</p>
           </div>
         ))}
+      </div>
+
+      {/* Work quality checks */}
+      <div className="card p-5">
+        <h2 className="font-bold text-slate-900 mb-1 flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-pool-500" /> Work Quality Checks
+        </h2>
+        <p className="text-xs text-slate-400 mb-3">
+          Compares this tech&apos;s last 30 days of readings and stop times against what is normal for each pool.
+        </p>
+        {anomaliesLoading ? (
+          <div className="flex items-center gap-2 text-sm text-slate-400">
+            <Loader2 className="w-4 h-4 animate-spin" /> Checking…
+          </div>
+        ) : anomaliesError || !anomalies ? (
+          <p className="text-sm text-slate-400">Couldn&apos;t run the checks right now.</p>
+        ) : (
+          <div className="space-y-2">
+            <AnomalyRow title="Chemistry readings" result={anomalies.chemistry} />
+            <AnomalyRow title="Time at each stop" result={anomalies.serviceTime} />
+          </div>
+        )}
       </div>
 
       {/* Equipment trained on */}

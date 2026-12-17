@@ -4,18 +4,26 @@ import { useState, useTransition } from "react";
 import { FlaskConical, Zap, AlertTriangle, RefreshCw } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
 import { TestKitScanner, type ScanReadings } from "@/components/TestKitScanner";
+import { calcDoses, parseChemInputs, type DoseKind } from "@/lib/chemistry/dosing";
 
 interface Dosage { chemical: string; flOz: number | null; lbs: number | null; reason: string; urgency: "critical"|"high"|"normal"; }
 const URGENCY_COLOR = { critical:"bg-red-50 border-red-300 text-red-800", high:"bg-amber-50 border-amber-300 text-amber-800", normal:"bg-emerald-50 border-emerald-300 text-emerald-800" };
 
+const PRO_DOSE_TEXT: Record<DoseKind, { chemical: string; reason: (v: number) => string }> = {
+  chlorine: { chemical: "Liquid Chlorine (10%)", reason: v => `Cl ${v} ppm → target 2–4` },
+  acid:     { chemical: "Muriatic Acid",         reason: v => `pH ${v} → target 7.2–7.6` },
+  soda_ash: { chemical: "Soda Ash (pH Up)",      reason: v => `pH ${v} → target 7.2–7.6` },
+  bicarb:   { chemical: "Sodium Bicarbonate",    reason: v => `TA ${v} ppm → target 80–120` },
+};
+
 function calcDosages(vals: Record<string,string>): Dosage[] {
-  const cl=parseFloat(vals.freeChlorine)||0, ph=parseFloat(vals.ph)||7.4;
-  const ta=parseFloat(vals.totalAlkalinity)||100, vol=parseFloat(vals.volumeGallons)||15000;
-  const f=vol/10000; const out:Dosage[]=[];
-  if(cl<1.0){const oz=Math.round((2.0-cl)*8*f*10)/10;out.push({chemical:"Liquid Chlorine (10%)",flOz:oz,lbs:null,reason:`Cl ${cl} ppm → target 2–4`,urgency:cl<0.5?"critical":"high"});}
-  if(ph>7.6){const oz=Math.round((ph-7.4)*20*f*10)/10;out.push({chemical:"Muriatic Acid",flOz:oz,lbs:null,reason:`pH ${ph} → target 7.2–7.6`,urgency:ph>8.0?"high":"normal"});}
-  else if(ph<7.2){const oz=Math.round((7.4-ph)*15*f*10)/10;out.push({chemical:"Soda Ash (pH Up)",flOz:oz,lbs:null,reason:`pH ${ph} → target 7.2–7.6`,urgency:"normal"});}
-  if(ta<80){const lb=Math.round((90-ta)*vol*0.0000017*10)/10;out.push({chemical:"Sodium Bicarbonate",flOz:null,lbs:lb,reason:`TA ${ta} ppm → target 80–120`,urgency:"normal"});}
+  const out: Dosage[] = calcDoses(parseChemInputs(vals)).map(d => ({
+    chemical: PRO_DOSE_TEXT[d.kind].chemical,
+    flOz:     d.unit === "lbs" ? null : d.amount,
+    lbs:      d.unit === "lbs" ? d.amount : null,
+    reason:   PRO_DOSE_TEXT[d.kind].reason(d.reading),
+    urgency:  d.urgency,
+  }));
   if(out.length===0)out.push({chemical:"balanced",flOz:null,lbs:null,reason:"All parameters within ideal range.",urgency:"normal"});
   return out;
 }

@@ -1,4 +1,4 @@
-import { ChemParameter } from "./ranges";
+import type { ChemParameter } from "./ranges";
 
 export interface PenaltyLevel {
   level: "notification" | "tier_reduced" | "deductible_doubled" | "exclusions_active" | "suspended";

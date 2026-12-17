@@ -3,6 +3,7 @@ import { db } from "@/backend/db";
 import { employees, users } from "@/backend/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { requireAuth } from "@/lib/auth";
+import { canAccessCompany, employeeCompanyIfAllowed, notFound } from "@/lib/access";
 
 export async function PATCH(req: NextRequest) {
   const { auth, error } = await requireAuth(req);
@@ -11,6 +12,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const { id, name, role, email, phone, hourlyRate, isActive } = await req.json();
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+    if (!(await employeeCompanyIfAllowed(auth.uid, parseInt(id)))) return notFound();
 
     const allowed: Record<string, any> = {};
     if (name        !== undefined) allowed.name        = name;
@@ -35,6 +37,7 @@ export async function DELETE(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const id = parseInt(searchParams.get("id") ?? "");
     if (isNaN(id)) return NextResponse.json({ error: "id required" }, { status: 400 });
+    if (!(await employeeCompanyIfAllowed(auth.uid, id))) return notFound();
 
     await db.update(employees).set({ isActive: false }).where(eq(employees.id, id));
     return NextResponse.json({ success: true });
@@ -51,6 +54,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const companyId = parseInt(searchParams.get("companyId") ?? "");
     if (!companyId || isNaN(companyId)) return NextResponse.json({ error: "companyId required" }, { status: 400 });
+    if (!(await canAccessCompany(auth.uid, companyId))) return notFound();
 
     const rows = await db
       .select()
@@ -71,6 +75,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { companyId, name, email, phone, role, hourlyRate } = body;
+    if (!(await canAccessCompany(auth.uid, parseInt(companyId)))) return notFound();
 
     const [emp] = await db
       .insert(employees)

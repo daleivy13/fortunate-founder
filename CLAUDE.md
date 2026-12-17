@@ -10,9 +10,8 @@ npm run build        # Production build
 npm run lint         # ESLint via next lint
 npm run db:push      # Push Drizzle schema changes to Neon (no migrations generated)
 npm run db:studio    # Open Drizzle Studio (visual DB browser)
+npm test             # Unit tests (Node built-in runner, no extra deps). Tests live in tests/*.test.ts and can import "@/..." paths.
 ```
-
-There are no tests. No test runner is configured.
 
 ## Architecture
 
